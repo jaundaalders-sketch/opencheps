@@ -8,3 +8,7 @@ android {
     defaultConfig { minSdk = 26 }
 }
 kotlin { jvmToolchain(17) }
+
+dependencies {
+    implementation(project(":chess-core"))
+}
