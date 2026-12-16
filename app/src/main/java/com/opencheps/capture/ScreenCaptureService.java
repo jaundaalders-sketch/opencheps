@@ -86,6 +86,7 @@ public class ScreenCaptureService extends Service {
     private int lostBoardCount = 0;
     private BoardDetector.Board lastKnownBoard;
     private List<ArrowOverlayView.Arrow> currentArrows = new ArrayList<>();
+    private List<StockfishEngine.Pv> currentPvs = new ArrayList<>();
 
     @Nullable @Override public IBinder onBind(Intent i) { return null; }
 
@@ -197,6 +198,7 @@ public class ScreenCaptureService extends Service {
         lastDisplayedArrowFen = "";
         observedStm = Side.WHITE;
         currentArrows.clear();
+        currentPvs.clear();
     }
 
     private final Runnable sampleLoop = new Runnable() {
@@ -254,17 +256,10 @@ public class ScreenCaptureService extends Service {
             }
 
             if (!classifier.isTrained()) {
-                boolean ok = classifier.tryBootstrap(bmp, board);
+                boolean ok = classifier.tryBootstrap(bmp, board, userSide);
                 if (!ok) {
                     panelStatus("Show STARTING position to calibrate");
                     OverlayService.setBoardFrameColor(0x66FFB300);
-                    return;
-                }
-                Side detected = classifier.bootstrapSide();
-                if (detected != userSide) {
-                    classifier.reset();
-                    panelStatus("Board shows " + detected + " — flip or change colour");
-                    OverlayService.setBoardFrameColor(0x66D32F2F);
                     return;
                 }
                 OverlayService.setBoardFrameColor(0x6600C853);
@@ -306,6 +301,10 @@ public class ScreenCaptureService extends Service {
             if (!gridsEqual(grid, candidateGrid)) {
                 candidateGrid = grid;
                 candidateRepeats = 1;
+                // Old recommendations belong to the previous position.
+                // Hide them immediately while the new board state is verified.
+                OverlayService.clearArrowsOnly();
+                panelEval("");
                 panelStatus("Saw change…");
                 return;
             }
@@ -321,22 +320,9 @@ public class ScreenCaptureService extends Service {
                     + " changes=" + m.changeCount);
 
             if (m.kind == MoveAnalyzer.Kind.UNKNOWN || m.mover == null) {
-                if (candidateRepeats >= 5) {
-                    char[][] forced = forceValidGrid(grid);
-                    if (forced != null) {
-                        confirmedGrid = forced;
-                        classifier.commitConfirmed(confirmedGrid, bmp, board);
-                        observedStm = userSide;
-                        candidateGrid = null;
-                        candidateRepeats = 0;
-                        panelStatus("Forced re-sync");
-                        if (observedStm == userSide) queryEngineAndRender(board, bmp);
-                    } else {
-                        panelStatus("Position unclear · " + m.changeCount + " changed");
-                    }
-                } else {
-                    panelStatus("Unclear change · " + m.changeCount + " sq");
-                }
+                // Never accept a visually uncertain board as a new position.
+                // Keep the last confirmed state and wait for a stable, valid move.
+                panelStatus("Position unclear · " + m.changeCount + " sq");
                 return;
             }
 
@@ -360,6 +346,7 @@ public class ScreenCaptureService extends Service {
             } else {
                 OverlayService.clearArrowsOnly();
                 currentArrows.clear();
+                currentPvs.clear();
                 lastDisplayedArrowFen = "";
                 panelStatus(observedStm + "'s turn — waiting");
                 panelEval("");
@@ -404,7 +391,8 @@ public class ScreenCaptureService extends Service {
             List<StockfishEngine.Pv> pvs = engine.topMoves(fen, think, multiPv);
             long dt = System.currentTimeMillis() - t0;
             if (pvs.isEmpty()) { panelStatus("No legal move"); return; }
-            currentArrows = buildArrows(pvs, board);
+            currentPvs = new ArrayList<>(pvs);
+            currentArrows = buildArrows(currentPvs, board);
             lastDisplayedArrowFen = fen;
             OverlayService.pushArrows(currentArrows, boardBoundsOnScreen(board));
             StockfishEngine.Pv best = pvs.get(0);
@@ -426,6 +414,8 @@ public class ScreenCaptureService extends Service {
     }
 
     private List<ArrowOverlayView.Arrow> rebuildArrowsForNewBounds(BoardDetector.Board board) {
+        if (currentPvs == null || currentPvs.isEmpty()) return new ArrayList<>();
+        currentArrows = buildArrows(currentPvs, board);
         return currentArrows;
     }
 
