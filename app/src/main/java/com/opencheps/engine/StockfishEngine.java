@@ -105,21 +105,21 @@ public class StockfishEngine {
 
     /** Dedicated daemon thread: the only thread that ever calls readLine(). */
     private void startDaemonReader() {
+        final LinkedBlockingQueue<String> queue = lines;
+        final Process engine = proc;
         final BufferedReader out = new BufferedReader(new InputStreamReader(
-                proc.getInputStream(), StandardCharsets.UTF_8));
+                engine.getInputStream(), StandardCharsets.UTF_8));
         readerThread = new Thread(new Runnable() {
             @Override public void run() {
                 try {
                     String line;
                     while ((line = out.readLine()) != null) {
-                        lines.offer(line);
-                        if (!running) break;
+                        queue.offer(line);
                     }
                 } catch (Exception ignored) {
-                    // stream closed or process died
+                    // Stream closed or process exited.
                 } finally {
-                    lines.offer(EOF_TOKEN);
-                    running = false;
+                    queue.offer(EOF_TOKEN);
                 }
             }
         }, "Stockfish-Reader");
@@ -297,7 +297,7 @@ public class StockfishEngine {
     private void sendBestEffort(String cmd) {
         try {
             in.write(cmd);
-            in.write("\\n");
+            in.newLine();
             in.flush();
         } catch (Exception ignored) {
             // engine may already be dead
