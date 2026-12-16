@@ -51,7 +51,7 @@ public class StockfishEngine {
     private Process proc;
     private BufferedWriter in;
     private Thread readerThread;
-    private LinkedBlockingQueue&lt;String&gt; lines;
+    private LinkedBlockingQueue&lt;String> lines;
     private volatile boolean running;
     private volatile boolean ready;
     private volatile int currentMultiPv = 0;
@@ -77,7 +77,7 @@ public class StockfishEngine {
 
             in = new BufferedWriter(new OutputStreamWriter(
                     proc.getOutputStream(), StandardCharsets.UTF_8));
-            lines = new LinkedBlockingQueue&lt;&gt;();
+            lines = new LinkedBlockingQueue&lt;>();
             running = true;
             currentMultiPv = 0;
             ready = false;
@@ -146,7 +146,7 @@ public class StockfishEngine {
      * @return list of Pv results, ordered by principal variation index
      * @throws Exception if analysis fails or the engine becomes unresponsive
      */
-    public synchronized List&lt;Pv&gt; topMoves(String fen, int movetimeMs, int multiPv) throws Exception {
+    public synchronized List&lt;Pv> topMoves(String fen, int movetimeMs, int multiPv) throws Exception {
         if (!ready) throw new IllegalStateException("engine not started");
         if (fen == null || fen.trim().isEmpty()) {
             throw new IllegalArgumentException("FEN must not be empty");
@@ -204,7 +204,7 @@ public class StockfishEngine {
             throw new RuntimeException("analysis timed out; engine terminated, restart via start()");
         }
 
-        List&lt;Pv&gt; result = new ArrayList&lt;&gt;();
+        List&lt;Pv> result = new ArrayList&lt;>();
         for (int i = 1; i &lt;= multiPv; i++) {
             if (best[i] != null) {
                 result.add(new Pv(best[i], scores[i], mates[i]));
@@ -232,7 +232,7 @@ public class StockfishEngine {
                 case "mate": {
                     int m = parseInt(tok[i + 1], 0);
                     mate = true;
-                    cp = m &gt; 0 ? 100000 - m : -100000 - m;
+                    cp = m > 0 ? 100000 - m : -100000 - m;
                     break;
                 }
                 case "pv":
@@ -242,7 +242,7 @@ public class StockfishEngine {
                     break;
             }
         }
-        if (pv != null && isValidUciMove(pv) && idx &gt;= 1 && idx &lt;= mPv) {
+        if (pv != null && isValidUciMove(pv) && idx >= 1 && idx &lt;= mPv) {
             best[idx] = pv;
             scores[idx] = cp;
             mates[idx] = mate;
@@ -254,13 +254,13 @@ public class StockfishEngine {
         if (move == null || move.length() &lt; 4) return false;
         char f = move.charAt(0), r = move.charAt(1);
         char tf = move.charAt(2), tr = move.charAt(3);
-        boolean fromOk = f &gt;= 'a' && f &lt;= 'h' && r &gt;= '1' && r &lt;= '8';
-        boolean toOk = tf &gt;= 'a' && tf &lt;= 'h' && tr &gt;= '1' && tr &lt;= '8';
+        boolean fromOk = f >= 'a' && f &lt;= 'h' && r >= '1' && r &lt;= '8';
+        boolean toOk = tf >= 'a' && tf &lt;= 'h' && tr >= '1' && tr &lt;= '8';
         if (!fromOk || !toOk) return false;
-        if (move.length() &gt; 4) {
+        if (move.length() > 4) {
             char promo = move.charAt(4);
             if (promo != 'q' && promo != 'r' && promo != 'b' && promo != 'n') return false;
-            if (move.length() &gt; 5) return false;
+            if (move.length() > 5) return false;
         }
         return true;
     }
