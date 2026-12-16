@@ -40,24 +40,14 @@ public class PieceClassifier {
     public Side bootstrapSide() { return bootstrapSide; }
 
     public synchronized boolean tryBootstrap(
-            Bitmap bmp, BoardDetector.Board board) {
+            Bitmap bmp, BoardDetector.Board board, Side requestedSide) {
         if (bmp == null || board == null) return false;
 
         SquareSampler.Sample[] samples = sampleAll(bmp, board);
         if (samples == null) return false;
 
-        float topLum = 0f;
-        float bottomLum = 0f;
-        for (int file = 0; file < 8; file++) {
-            topLum += samples[file].meanLum
-                    + samples[8 + file].meanLum;
-            bottomLum += samples[48 + file].meanLum
-                    + samples[56 + file].meanLum;
-        }
-
-        Side side = bottomLum > topLum
-                ? Side.WHITE : Side.BLACK;
-
+        if (requestedSide == null) return false;
+        Side side = requestedSide;
         char[] startingLabels = side == Side.WHITE
                 ? Arrays.copyOf(START_WHITE_POV, 64)
                 : flipLabels(START_WHITE_POV);
@@ -240,20 +230,9 @@ public class PieceClassifier {
             for (int file = 0; file < 8; file++) {
                 int index = rank * 8 + file;
 
-                if (previousFrame != null
-                        && previousLabels != null) {
-
-                    float frameDistance =
-                            SquareSampler.lumDistance(
-                                    samples[index].feature,
-                                    previousFrame[index].feature);
-
-                    if (frameDistance < frameChangeThreshold) {
-                        grid[rank][file] = previousLabels[index];
-                        continue;
-                    }
-                }
-
+                // Reclassify every square on every frame. A moved piece can
+                // have a subtle visual delta on themed boards, so luminance
+                // gating against the previous frame must not freeze old labels.
                 grid[rank][file] =
                         classifyOne(samples[index], rank, file);
             }
