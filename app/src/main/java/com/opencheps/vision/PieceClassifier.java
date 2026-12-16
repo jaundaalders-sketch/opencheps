@@ -110,11 +110,17 @@ public class PieceClassifier {
             char piece = labels[index];
             if (piece == '.') continue;
 
+            // Measure piece contrast relative to the empty square of the
+            // same board colour. Raw luminance includes the square background
+            // and changes substantially when a piece moves light-to-dark.
+            float pieceContrast = meanResidual(
+                    samples[index].feature,
+                    emptyReferences[squareParity(index)]);
             if (Character.isUpperCase(piece)) {
-                whiteSum += samples[index].meanLum;
+                whiteSum += pieceContrast;
                 whiteCount++;
             } else {
-                blackSum += samples[index].meanLum;
+                blackSum += pieceContrast;
                 blackCount++;
             }
         }
@@ -323,11 +329,13 @@ public class PieceClassifier {
             return '.';
         }
 
+        float pieceContrast = meanResidual(
+                sample.feature, emptyFeaturesByParity[parity]);
         float whiteDistance =
-                Math.abs(sample.meanLum - whitePieceLumAvg);
+                Math.abs(pieceContrast - whitePieceLumAvg);
 
         float blackDistance =
-                Math.abs(sample.meanLum - blackPieceLumAvg);
+                Math.abs(pieceContrast - blackPieceLumAvg);
 
         boolean isWhitePiece = whiteDistance < blackDistance;
 
@@ -346,9 +354,12 @@ public class PieceClassifier {
 
             if (squareParity(index) != parity) continue;
 
-            float distance = SquareSampler.lumDistance(
+            int templateParity = squareParity(index);
+            float distance = residualDistance(
                     sample.feature,
-                    templates[index].feature);
+                    emptyFeaturesByParity[parity],
+                    templates[index].feature,
+                    emptyFeaturesByParity[templateParity]);
 
             if (distance < bestDistance) {
                 bestDistance = distance;
@@ -357,6 +368,28 @@ public class PieceClassifier {
         }
 
         return bestPiece;
+    }
+
+    private float meanResidual(float[] feature, float[] emptyReference) {
+        float sum = 0f;
+        for (int i = 0; i < feature.length; i++) {
+            sum += feature[i] - emptyReference[i];
+        }
+        return sum / feature.length;
+    }
+
+    private float residualDistance(
+            float[] a, float[] emptyA,
+            float[] b, float[] emptyB) {
+        float sum = 0f;
+        int n = Math.min(a.length, b.length);
+        for (int i = 0; i < n; i++) {
+            float da = a[i] - emptyA[i];
+            float db = b[i] - emptyB[i];
+            float d = da - db;
+            sum += d * d;
+        }
+        return sum;
     }
 
     public synchronized void reset() {
