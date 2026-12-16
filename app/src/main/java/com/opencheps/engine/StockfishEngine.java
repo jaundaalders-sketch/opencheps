@@ -51,7 +51,7 @@ public class StockfishEngine {
     private Process proc;
     private BufferedWriter in;
     private Thread readerThread;
-    private LinkedBlockingQueue&lt;String> lines;
+    private LinkedBlockingQueue\u003cString&gt; lines;
     private volatile boolean running;
     private volatile boolean ready;
     private volatile int currentMultiPv = 0;
@@ -77,7 +77,7 @@ public class StockfishEngine {
 
             in = new BufferedWriter(new OutputStreamWriter(
                     proc.getOutputStream(), StandardCharsets.UTF_8));
-            lines = new LinkedBlockingQueue&lt;>();
+            lines = new LinkedBlockingQueue\u003c>();
             running = true;
             currentMultiPv = 0;
             ready = false;
@@ -146,15 +146,15 @@ public class StockfishEngine {
      * @return list of Pv results, ordered by principal variation index
      * @throws Exception if analysis fails or the engine becomes unresponsive
      */
-    public synchronized List&lt;Pv> topMoves(String fen, int movetimeMs, int multiPv) throws Exception {
+    public synchronized List\u003cPv&gt; topMoves(String fen, int movetimeMs, int multiPv) throws Exception {
         if (!ready) throw new IllegalStateException("engine not started");
         if (fen == null || fen.trim().isEmpty()) {
             throw new IllegalArgumentException("FEN must not be empty");
         }
-        if (movetimeMs &lt;= 0) {
+        if (movetimeMs \u003c= 0) {
             throw new IllegalArgumentException("movetimeMs must be positive");
         }
-        if (multiPv &lt;= 0) multiPv = DEFAULT_MULTI_PV;
+        if (multiPv \u003c= 0) multiPv = DEFAULT_MULTI_PV;
         setMultiPv(multiPv);
         drain();
 
@@ -168,7 +168,7 @@ public class StockfishEngine {
         boolean[] mates = new boolean[multiPv + 1];
 
         boolean gotBestmove = false;
-        while (!gotBestmove && System.currentTimeMillis() &lt; deadline) {
+        while (!gotBestmove && System.currentTimeMillis() \u003c deadline) {
             String line = lines.poll(POLL_MS, TimeUnit.MILLISECONDS);
             if (line == null) continue;
             if (EOF_TOKEN.equals(line)) {
@@ -187,7 +187,7 @@ public class StockfishEngine {
             Log.w(TAG, "no bestmove by deadline; sending stop");
             sendBestEffort("stop");
             long grace = System.currentTimeMillis() + BESTMOVE_GRACE_MS;
-            while (!gotBestmove && System.currentTimeMillis() &lt; grace) {
+            while (!gotBestmove && System.currentTimeMillis() \u003c grace) {
                 String line = lines.poll(POLL_MS, TimeUnit.MILLISECONDS);
                 if (line == null) continue;
                 if (EOF_TOKEN.equals(line)) break;
@@ -204,8 +204,8 @@ public class StockfishEngine {
             throw new RuntimeException("analysis timed out; engine terminated, restart via start()");
         }
 
-        List&lt;Pv> result = new ArrayList&lt;>();
-        for (int i = 1; i &lt;= multiPv; i++) {
+        List\u003cPv&gt; result = new ArrayList\u003c>();
+        for (int i = 1; i \u003c= multiPv; i++) {
             if (best[i] != null) {
                 result.add(new Pv(best[i], scores[i], mates[i]));
             }
@@ -220,8 +220,8 @@ public class StockfishEngine {
         int cp = 0;
         boolean mate = false;
         String pv = null;
-        String[] tok = line.split("\\s+");
-        for (int i = 0; i &lt; tok.length - 1; i++) {
+        String[] tok = line.split("\\\\s+");
+        for (int i = 0; i \u003c tok.length - 1; i++) {
             switch (tok[i]) {
                 case "multipv":
                     idx = parseInt(tok[i + 1], 1);
@@ -242,7 +242,7 @@ public class StockfishEngine {
                     break;
             }
         }
-        if (pv != null && isValidUciMove(pv) && idx >= 1 && idx &lt;= mPv) {
+        if (pv != null && isValidUciMove(pv) && idx >= 1 && idx \u003c= mPv) {
             best[idx] = pv;
             scores[idx] = cp;
             mates[idx] = mate;
@@ -251,11 +251,11 @@ public class StockfishEngine {
 
     /** Validates basic UCI move syntax (e.g. "e2e4", "e7e8q"). */
     private static boolean isValidUciMove(String move) {
-        if (move == null || move.length() &lt; 4) return false;
+        if (move == null || move.length() \u003c 4) return false;
         char f = move.charAt(0), r = move.charAt(1);
         char tf = move.charAt(2), tr = move.charAt(3);
-        boolean fromOk = f >= 'a' && f &lt;= 'h' && r >= '1' && r &lt;= '8';
-        boolean toOk = tf >= 'a' && tf &lt;= 'h' && tr >= '1' && tr &lt;= '8';
+        boolean fromOk = f >= 'a' && f \u003c= 'h' && r >= '1' && r \u003c= '8';
+        boolean toOk = tf >= 'a' && tf \u003c= 'h' && tr >= '1' && tr \u003c= '8';
         if (!fromOk || !toOk) return false;
         if (move.length() > 4) {
             char promo = move.charAt(4);
@@ -272,7 +272,7 @@ public class StockfishEngine {
     /** Waits for a line containing the given token, using timed poll. */
     private void awaitToken(String token, long timeoutMs) throws Exception {
         long deadline = System.currentTimeMillis() + timeoutMs;
-        while (System.currentTimeMillis() &lt; deadline) {
+        while (System.currentTimeMillis() \u003c deadline) {
             String line = lines.poll(POLL_MS, TimeUnit.MILLISECONDS);
             if (line == null) continue;
             if (EOF_TOKEN.equals(line)) {
@@ -290,14 +290,14 @@ public class StockfishEngine {
 
     private void send(String cmd) throws Exception {
         in.write(cmd);
-        in.write("\n");
+        in.write("\\n");
         in.flush();
     }
 
     private void sendBestEffort(String cmd) {
         try {
             in.write(cmd);
-            in.write("\n");
+            in.write("\\n");
             in.flush();
         } catch (Exception ignored) {
             // engine may already be dead
@@ -333,4 +333,4 @@ public class StockfishEngine {
         sendBestEffort("quit");
         cleanupProcess();
     }
-}
+                        }
