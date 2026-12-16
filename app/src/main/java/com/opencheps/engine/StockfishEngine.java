@@ -265,7 +265,7 @@ public class StockfishEngine {
         return true;
     }
 
-    private int parseInt(String s, int dflt) {
+    private static int parseInt(String s, int dflt) {
         try { return Integer.parseInt(s); } catch (Exception e) { return dflt; }
     }
 
