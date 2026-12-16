@@ -85,6 +85,9 @@ public class ScreenCaptureService extends Service {
     private String lastDisplayedArrowFen = "";
     private int lostBoardCount = 0;
     private BoardDetector.Board lastKnownBoard;
+    // Lock board geometry at calibration. Frame-by-frame detector refinement
+    // can shift the sampling grid by a few pixels and corrupt all 64 squares.
+    private BoardDetector.Board calibratedBoard;
     private List<ArrowOverlayView.Arrow> currentArrows = new ArrayList<>();
     private List<StockfishEngine.Pv> currentPvs = new ArrayList<>();
 
@@ -165,6 +168,7 @@ public class ScreenCaptureService extends Service {
                     @Override public void onStop() { stopSelf(); }
                     @Override public void onRecalibrate() {
                         classifier.reset();
+                        calibratedBoard = null;
                         resetGameState();
                         OverlayService.clearAll();
                         panelStatus("Recalibrating · show starting position");
@@ -175,6 +179,7 @@ public class ScreenCaptureService extends Service {
                                 newSide == Side.BLACK ? "b" : "w");
                         if (classifier.isTrained() && classifier.bootstrapSide() != newSide) {
                             classifier.reset();
+                            calibratedBoard = null;
                             resetGameState();
                             OverlayService.clearAll();
                             panelStatus("Switched to " + newSide + " · recalibrate");
@@ -193,6 +198,7 @@ public class ScreenCaptureService extends Service {
     private void resetGameState() {
         confirmedGrid = null;
         candidateGrid = null;
+        calibratedBoard = null;
         candidateRepeats = 0;
         lastEngineFen = "";
         lastDisplayedArrowFen = "";
@@ -233,7 +239,10 @@ public class ScreenCaptureService extends Service {
             img.close();
             img = null;
 
-            BoardDetector.Board board = BoardDetector.locate(bmp);
+            BoardDetector.Board board = classifier != null
+                    && classifier.isTrained() && calibratedBoard != null
+                    ? calibratedBoard
+                    : BoardDetector.locate(bmp);
 
             if (board == null) {
                 lostBoardCount++;
@@ -262,6 +271,7 @@ public class ScreenCaptureService extends Service {
                     OverlayService.setBoardFrameColor(0x66FFB300);
                     return;
                 }
+                calibratedBoard = board;
                 OverlayService.setBoardFrameColor(0x6600C853);
                 confirmedGrid = startingGridFor(userSide);
                 observedStm = Side.WHITE;
