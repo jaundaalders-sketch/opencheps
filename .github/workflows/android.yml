@@ -24,7 +24,10 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: platform-tools platforms;android-34 build-tools;34.0.0
+          packages: |
+            platform-tools
+            platforms;android-34
+            build-tools;34.0.0
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
       - name: Generate Gradle wrapper
@@ -55,8 +58,8 @@ jobs:
         run: |
           set -euo pipefail
           cd sf-cache
-          echo "${SF18_ARM64_SHA} libstockfish-arm64.so" | sha256sum -c -
-          echo "${SF18_ARMV7_SHA} libstockfish-armv7.so" | sha256sum -c -
+          echo "${SF18_ARM64_SHA}  libstockfish-arm64.so" | sha256sum -c -
+          echo "${SF18_ARMV7_SHA}  libstockfish-armv7.so" | sha256sum -c -
       - name: Install Stockfish 18 into jniLibs
         run: |
           mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs/armeabi-v7a
@@ -66,7 +69,7 @@ jobs:
       - name: Build debug APK splits
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
       - name: List APKs
-        run: find app/build/outputs/apk -name '*.apk' -exec ls -lh {} ;
+        run: find app/build/outputs/apk -name '*.apk' -exec ls -lh {} +
       - name: Upload arm64 APK
         uses: actions/upload-artifact@v4
         with:
